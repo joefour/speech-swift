@@ -54,3 +54,4 @@ benchmark-results/
 *.xcodeproj/project.pbxproj
 .DS_Store
 .claude/scheduled_tasks.lock
+.build-x86/

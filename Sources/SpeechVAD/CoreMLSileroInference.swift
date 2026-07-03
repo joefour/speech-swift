@@ -21,17 +21,14 @@ extension SileroVADModel {
         return try autoreleasepool {
             // Create audio input: [1, 1, 576] float16
             let audioArray = try MLMultiArray(shape: [1, 1, 576], dataType: .float16)
-            let audioPtr = audioArray.dataPointer.assumingMemoryBound(to: Float16.self)
-            for i in 0..<576 {
-                audioPtr[i] = Float16(fullSamples[i])
-            }
+            audioArray.fillFloat16(Array(fullSamples.prefix(576)))
 
             // Initialize h/c to zeros on first call
             if coremlH == nil {
                 coremlH = try MLMultiArray(shape: [1, 1, 128], dataType: .float16)
                 coremlC = try MLMultiArray(shape: [1, 1, 128], dataType: .float16)
-                zeroFillFloat16(coremlH!)
-                zeroFillFloat16(coremlC!)
+                coremlH!.zeroFloat16()
+                coremlC!.zeroFloat16()
             }
 
             let input = try MLDictionaryFeatureProvider(dictionary: [
@@ -48,18 +45,7 @@ extension SileroVADModel {
 
             // Extract probability scalar
             let probArray = result.featureValue(for: "probability")!.multiArrayValue!
-            let probPtr = probArray.dataPointer.assumingMemoryBound(to: Float16.self)
-            return Float(probPtr[0])
-        }
-    }
-
-    /// Zero-fill a float16 MLMultiArray.
-    private func zeroFillFloat16(_ array: MLMultiArray) {
-        let ptr = UnsafeMutableBufferPointer(
-            start: array.dataPointer.assumingMemoryBound(to: Float16.self),
-            count: array.count)
-        for i in 0..<ptr.count {
-            ptr[i] = 0
+            return probArray.float16Values(count: 1)[0]
         }
     }
 }

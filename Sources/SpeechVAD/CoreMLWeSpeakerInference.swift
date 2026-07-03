@@ -32,18 +32,10 @@ extension WeSpeakerModel {
             shape: [1, targetLength as NSNumber, 80],
             dataType: .float16
         )
-        let melPtr = melArray.dataPointer.assumingMemoryBound(to: Float16.self)
-
-        // Fill with mel data (row-major: frame-major, 80 mels per frame)
+        // Fill with mel data (row-major: frame-major, 80 mels per frame);
+        // remaining frames are zero-padded by fillFloat16.
         let copyCount = min(nFrames, targetLength) * 80
-        for i in 0..<copyCount {
-            melPtr[i] = Float16(melSpec[i])
-        }
-        // Zero-pad remaining frames
-        let totalElements = targetLength * 80
-        for i in copyCount..<totalElements {
-            melPtr[i] = 0
-        }
+        melArray.fillFloat16(Array(melSpec.prefix(copyCount)))
 
         let input = try MLDictionaryFeatureProvider(dictionary: [
             "mel": MLFeatureValue(multiArray: melArray),
@@ -58,11 +50,7 @@ extension WeSpeakerModel {
         }
 
         // Read 256 float16 values
-        var embedding = [Float](repeating: 0, count: 256)
-        let embPtr = embArray.dataPointer.assumingMemoryBound(to: Float16.self)
-        for i in 0..<256 {
-            embedding[i] = Float(embPtr[i])
-        }
+        var embedding = embArray.float16Values(count: 256)
 
         // L2 normalize
         let norm = sqrt(embedding.reduce(Float(0)) { $0 + $1 * $1 })
